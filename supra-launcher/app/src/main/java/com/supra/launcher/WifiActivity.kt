@@ -138,7 +138,8 @@ class WifiActivity : Activity() {
 
     /** أندرويد الحديث يعيد عنواناً وهمياً للتطبيقات، فنقرأ عنوان wlan0 مباشرة عند الحاجة. */
     private fun macAddress(reported: String?): String {
-        if (!reported.isNullOrEmpty() && !reported.startsWith("02:00:00")) return reported
+        val hidden = reported.isNullOrEmpty() || reported.startsWith("02:00:00") || reported.startsWith("00:00:00")
+        if (!hidden) return reported!!
         return try {
             NetworkInterface.getByName("wlan0")?.hardwareAddress
                 ?.joinToString(":") { String.format("%02X", it) } ?: "-"

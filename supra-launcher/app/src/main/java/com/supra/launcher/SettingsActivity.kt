@@ -91,6 +91,10 @@ class SettingsActivity : Activity() {
             build()
         }
 
+        addRow("تقرير الجهاز (النظام المثبت)", "عرض") {
+            startActivity(Intent(this, DeviceInfoActivity::class.java))
+        }
+
         // ---- قسم الشبكة ----
         addRow("الواي فاي والشبكة", wifiSummary()) {
             startActivity(Intent(this, WifiActivity::class.java))

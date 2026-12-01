@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- حفظ تقرير الجهاز على فلاشة USB أو مجلد التنزيلات -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
 
     <!-- الواي فاي: معلومات الاتصال والبحث عن الشبكات -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -38,6 +40,10 @@
 
         <activity
             android:name=".WifiActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".DeviceInfoActivity"
             android:exported="false" />
 
         <receiver
