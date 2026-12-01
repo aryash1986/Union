@@ -95,6 +95,14 @@ class SettingsActivity : Activity() {
             startActivity(Intent(this, DeviceInfoActivity::class.java))
         }
 
+        addRow("التحقق من تحديث النظام", "فتح") {
+            try {
+                startActivity(Intent("android.settings.SYSTEM_UPDATE_SETTINGS"))
+            } catch (e: ActivityNotFoundException) {
+                Toast.makeText(this, "صفحة التحديثات غير متاحة على هذا الجهاز", Toast.LENGTH_LONG).show()
+            }
+        }
+
         // ---- قسم الشبكة ----
         addRow("الواي فاي والشبكة", wifiSummary()) {
             startActivity(Intent(this, WifiActivity::class.java))
