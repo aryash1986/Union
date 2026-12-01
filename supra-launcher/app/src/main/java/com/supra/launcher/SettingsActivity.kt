@@ -36,12 +36,35 @@ class SettingsActivity : Activity() {
             Prefs.setColumns(this, if (c >= 6) 4 else c + 1)
             build()
         }
+        addRow("ترتيب التطبيقات", Prefs.SORT_NAMES[Prefs.sortMode(this)]) {
+            Prefs.setSortMode(this, (Prefs.sortMode(this) + 1) % Prefs.SORT_NAMES.size)
+            build()
+        }
         addRow("المميز الأول (بطاقة كبيرة)", labelOf(Prefs.featured(this, 1))) {
-            pickFeatured(1)
+            pickApp("المميز الأول", true) { pkg ->
+                Prefs.setFeatured(this, 1, pkg)
+                build()
+            }
         }
         addRow("المميز الثاني (بطاقة كبيرة)", labelOf(Prefs.featured(this, 2))) {
-            pickFeatured(2)
+            pickApp("المميز الثاني", true) { pkg ->
+                Prefs.setFeatured(this, 2, pkg)
+                build()
+            }
         }
+
+        // أزرار الألوان في الريموت
+        for (i in Prefs.COLOR_KEYS.indices) {
+            val key = Prefs.COLOR_KEYS[i]
+            val name = Prefs.COLOR_KEY_NAMES[i]
+            addRow("زر $name في الريموت", labelOf(Prefs.keyApp(this, key))) {
+                pickApp("زر $name", true) { pkg ->
+                    Prefs.setKeyApp(this, key, pkg)
+                    build()
+                }
+            }
+        }
+
         addRow("إظهار الساعة والتاريخ", onOff(Prefs.showClock(this))) {
             Prefs.setShowClock(this, !Prefs.showClock(this))
             build()
@@ -73,7 +96,7 @@ class SettingsActivity : Activity() {
         addRow("اسم الجهاز", Build.MODEL) { }
         addRow("إصدار أندرويد", Build.VERSION.RELEASE) { }
         addRow("رقم البناء", Build.DISPLAY) { onBuildTapped() }
-        addRow("الإصدار", "1.3") { }
+        addRow("الإصدار", "1.4") { }
     }
 
     private fun addRow(title: String, value: String, onClick: () -> Unit) {
@@ -125,8 +148,8 @@ class SettingsActivity : Activity() {
 
     private fun labelOf(pkg: String): String = if (pkg.isEmpty()) "بدون" else label(pkg)
 
-    /** قائمة بكل التطبيقات المثبتة لاختيار المميز. */
-    private fun pickFeatured(slot: Int) {
+    /** قائمة بكل التطبيقات المثبتة، مع خيار "بدون" إن طُلب. */
+    private fun pickApp(title: String, allowNone: Boolean, onPicked: (String) -> Unit) {
         val pm = packageManager
         val infos = pm.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
@@ -138,15 +161,16 @@ class SettingsActivity : Activity() {
             .map { it to label(it) }
             .sortedBy { it.second.lowercase() }
 
-        val names = arrayOf<CharSequence>("بدون") +
-            pairs.map { it.second as CharSequence }.toTypedArray()
+        val names = ArrayList<CharSequence>()
+        if (allowNone) names.add("بدون")
+        pairs.forEach { names.add(it.second) }
+        val offset = if (allowNone) 1 else 0
 
         AlertDialog.Builder(this)
-            .setTitle("اختر التطبيق")
-            .setItems(names) { _, which ->
-                val pkg = if (which == 0) "" else pairs[which - 1].first
-                Prefs.setFeatured(this, slot, pkg)
-                build()
+            .setTitle(title)
+            .setItems(names.toTypedArray()) { _, which ->
+                val pkg = if (allowNone && which == 0) "" else pairs[which - offset].first
+                onPicked(pkg)
             }
             .setNegativeButton("إلغاء", null)
             .show()

@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.ImageView
@@ -108,6 +109,19 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    /** أزرار الألوان في الريموت تفتح التطبيق المرتبط بها من الإعدادات. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        val pkg = Prefs.keyApp(this, keyCode)
+        if (pkg.isNotEmpty()) {
+            val item = apps.find { it.pkg == pkg }
+            if (item != null) {
+                launch(item)
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     private fun setFilter(f: Filter) {
         filter = f
         refresh()
@@ -128,8 +142,37 @@ class MainActivity : Activity() {
                 .setClassName(pkg, ri.activityInfo.name)
             apps.add(AppItem(pkg, ri.loadLabel(pm).toString(), ri.loadIcon(pm), intent))
         }
-        apps.sortBy { it.label.lowercase() }
+        applySort()
         refresh()
+    }
+
+    private fun applySort() {
+        when (Prefs.sortMode(this)) {
+            Prefs.SORT_MANUAL -> {
+                val order = Prefs.order(this)
+                apps.sortWith(
+                    compareBy<AppItem> { val i = order.indexOf(it.pkg); if (i < 0) Int.MAX_VALUE else i }
+                        .thenBy { it.label.lowercase() }
+                )
+            }
+            Prefs.SORT_USAGE -> apps.sortWith(
+                compareByDescending<AppItem> { Prefs.usage(this, it.pkg) }
+                    .thenBy { it.label.lowercase() }
+            )
+            else -> apps.sortBy { it.label.lowercase() }
+        }
+    }
+
+    /** تحريك تطبيق خطوة واحدة. يحوّل الترتيب إلى يدوي تلقائياً. */
+    private fun moveApp(item: AppItem, delta: Int) {
+        val list = apps.map { it.pkg }.toMutableList()
+        val from = list.indexOf(item.pkg)
+        val to = from + delta
+        if (from < 0 || to < 0 || to >= list.size) return
+        list[from] = list[to].also { list[to] = list[from] }
+        Prefs.setSortMode(this, Prefs.SORT_MANUAL)
+        Prefs.setOrder(this, list)
+        loadApps()
     }
 
     private fun refresh() {
@@ -225,6 +268,7 @@ class MainActivity : Activity() {
 
     private fun launch(item: AppItem) {
         Prefs.pushRecent(this, item.pkg)
+        Prefs.incUsage(this, item.pkg)
         try {
             startActivity(item.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
@@ -236,12 +280,19 @@ class MainActivity : Activity() {
         val isFav = item.pkg in Prefs.favorites(this)
         val options = arrayOf<CharSequence>(
             if (isFav) "إزالة من المفضلة" else "إضافة إلى المفضلة",
+            "نقل قبل",
+            "نقل بعد",
             "إخفاء التطبيق"
         )
         AlertDialog.Builder(this)
             .setTitle(item.label)
             .setItems(options) { _, which ->
-                if (which == 0) toggleFavorite(item.pkg) else hideApp(item.pkg)
+                when (which) {
+                    0 -> toggleFavorite(item.pkg)
+                    1 -> moveApp(item, -1)
+                    2 -> moveApp(item, 1)
+                    else -> hideApp(item.pkg)
+                }
             }
             .setNegativeButton("إلغاء", null)
             .show()

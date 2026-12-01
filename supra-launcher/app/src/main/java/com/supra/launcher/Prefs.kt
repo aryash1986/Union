@@ -17,6 +17,15 @@ object Prefs {
     )
     val ACCENT_NAMES = arrayOf("تركواز", "أزرق", "بنفسجي", "برتقالي", "أحمر")
 
+    /** أزرار الألوان في الريموت (KEYCODE_PROG_RED..BLUE). */
+    val COLOR_KEYS = intArrayOf(183, 184, 185, 186)
+    val COLOR_KEY_NAMES = arrayOf("الأحمر", "الأخضر", "الأصفر", "الأزرق")
+
+    const val SORT_MANUAL = 0
+    const val SORT_ALPHA = 1
+    const val SORT_USAGE = 2
+    val SORT_NAMES = arrayOf("ترتيبي اليدوي", "أبجدياً", "الأكثر استخداماً")
+
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -48,6 +57,31 @@ object Prefs {
     }
     fun setFeatured(ctx: Context, slot: Int, pkg: String) {
         prefs(ctx).edit().putString("feat$slot", pkg).apply()
+    }
+
+    /** التطبيق المرتبط بزر ملوّن في الريموت (فارغ = غير مرتبط). */
+    fun keyApp(ctx: Context, keyCode: Int): String =
+        prefs(ctx).getString("key_$keyCode", "") ?: ""
+    fun setKeyApp(ctx: Context, keyCode: Int, pkg: String) {
+        prefs(ctx).edit().putString("key_$keyCode", pkg).apply()
+    }
+
+    fun sortMode(ctx: Context): Int = prefs(ctx).getInt("sort", SORT_ALPHA)
+    fun setSortMode(ctx: Context, mode: Int) {
+        prefs(ctx).edit().putInt("sort", mode).apply()
+    }
+
+    /** الترتيب اليدوي: قائمة الحزم بالترتيب. */
+    fun order(ctx: Context): List<String> =
+        (prefs(ctx).getString("order", "") ?: "").split("|").filter { it.isNotEmpty() }
+    fun setOrder(ctx: Context, list: List<String>) {
+        prefs(ctx).edit().putString("order", list.joinToString("|")).apply()
+    }
+
+    /** عدد مرات فتح كل تطبيق، لترتيب "الأكثر استخداماً". */
+    fun usage(ctx: Context, pkg: String): Int = prefs(ctx).getInt("use_$pkg", 0)
+    fun incUsage(ctx: Context, pkg: String) {
+        prefs(ctx).edit().putInt("use_$pkg", usage(ctx, pkg) + 1).apply()
     }
 
     fun favorites(ctx: Context): Set<String> =
