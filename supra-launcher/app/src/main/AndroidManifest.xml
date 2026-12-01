@@ -3,6 +3,13 @@
 
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
+    <!-- الواي فاي: معلومات الاتصال والبحث عن الشبكات -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- أندرويد يتطلب صلاحية الموقع لعرض نتائج البحث عن الشبكات -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <uses-feature android:name="android.software.leanback" android:required="false" />
 
     <application
@@ -26,6 +33,10 @@
 
         <activity
             android:name=".SettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".WifiActivity"
             android:exported="false" />
 
     </application>

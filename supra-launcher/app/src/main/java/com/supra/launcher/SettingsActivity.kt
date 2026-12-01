@@ -91,6 +91,11 @@ class SettingsActivity : Activity() {
             build()
         }
 
+        // ---- قسم الشبكة ----
+        addRow("الواي فاي والشبكة", wifiSummary()) {
+            startActivity(Intent(this, WifiActivity::class.java))
+        }
+
         // ---- قسم النظام ----
         addRow("إعدادات النظام", "فتح") { openSystemSettings() }
         addRow("اسم الجهاز", Build.MODEL) { }
@@ -138,6 +143,19 @@ class SettingsActivity : Activity() {
     }
 
     private fun onOff(on: Boolean): String = if (on) "مفعّل" else "معطّل"
+
+    /** اسم الشبكة المتصلة أو "غير متصل"، يظهر بجوار صف الواي فاي. */
+    private fun wifiSummary(): String {
+        return try {
+            val wm = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
+            val ssid = wm.connectionInfo?.ssid?.trim('"') ?: ""
+            if (!wm.isWifiEnabled) "متوقف"
+            else if (ssid.isEmpty() || ssid == "<unknown ssid>") "غير متصل"
+            else ssid
+        } catch (e: Exception) {
+            "غير متاح"
+        }
+    }
 
     private fun label(pkg: String): String = try {
         val pm = packageManager
