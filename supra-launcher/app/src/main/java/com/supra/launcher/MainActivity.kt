@@ -6,10 +6,14 @@ import android.content.Intent
 import android.content.pm.ResolveInfo
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.LayoutInflater
 import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
@@ -40,6 +44,9 @@ class MainActivity : Activity() {
     private lateinit var settingsBtn: TextView
     private lateinit var clockText: TextView
     private lateinit var dateText: TextView
+    private lateinit var featRow: LinearLayout
+    private lateinit var featTile1: LinearLayout
+    private lateinit var featTile2: LinearLayout
     private lateinit var recentLabel: TextView
     private lateinit var recentRow: RecyclerView
     private lateinit var grid: RecyclerView
@@ -58,9 +65,15 @@ class MainActivity : Activity() {
         settingsBtn = findViewById(R.id.settingsBtn)
         clockText = findViewById(R.id.clock)
         dateText = findViewById(R.id.date)
+        featRow = findViewById(R.id.featRow)
         recentLabel = findViewById(R.id.recentLabel)
         recentRow = findViewById(R.id.recentRow)
         grid = findViewById(R.id.appsGrid)
+
+        featTile1 = makeFeaturedTile()
+        featTile2 = makeFeaturedTile()
+        featRow.addView(featTile1)
+        featRow.addView(featTile2)
 
         recentRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         recentRow.adapter = recentAdapter
@@ -72,6 +85,15 @@ class MainActivity : Activity() {
         settingsBtn.setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+    }
+
+    private fun makeFeaturedTile(): LinearLayout {
+        val tile = LayoutInflater.from(this).inflate(R.layout.item_featured, featRow, false) as LinearLayout
+        val m = (10 * resources.displayMetrics.density).toInt()
+        tile.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+            setMargins(m, 0, m, 0)
+        }
+        return tile
     }
 
     override fun onResume() {
@@ -124,6 +146,8 @@ class MainActivity : Activity() {
         gridAdapter.submit(visible)
         recentAdapter.submit(recentItems.take(10))
 
+        refreshFeatured(byPkg)
+
         val showRecent = Prefs.showRecent(this) && recentItems.isNotEmpty() && filter == Filter.ALL
         val recentVis = if (showRecent) View.VISIBLE else View.GONE
         recentLabel.visibility = recentVis
@@ -134,6 +158,47 @@ class MainActivity : Activity() {
         dateText.visibility = clockVis
 
         grid.post { grid.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
+    }
+
+    /** يعرض المميزين: يوتيوب افتراضياً، والثاني يختاره المستخدم من الإعدادات. */
+    private fun refreshFeatured(byPkg: Map<String, AppItem>) {
+        var anyVisible = false
+        for (slot in 1..2) {
+            val tile = if (slot == 1) featTile1 else featTile2
+            val item = byPkg[Prefs.featured(this, slot)]
+            if (item == null) {
+                tile.visibility = View.GONE
+                continue
+            }
+            anyVisible = true
+            tile.visibility = View.VISIBLE
+            tile.findViewById<ImageView>(R.id.featIcon).setImageDrawable(item.icon)
+            tile.findViewById<TextView>(R.id.featLabel).text = item.label
+            tile.setOnClickListener { launch(item) }
+            tile.background = featuredBackground(slot, false)
+            tile.setOnFocusChangeListener { v, hasFocus ->
+                v.background = featuredBackground(slot, hasFocus)
+                val s = if (hasFocus) 1.05f else 1f
+                v.animate().scaleX(s).scaleY(s).setDuration(150).start()
+            }
+        }
+        featRow.visibility = if (anyVisible) View.VISIBLE else View.GONE
+    }
+
+    /** ألوان هادئة داكنة مع تدرج خفيف، وإطار بلون التمييز عند التركيز. */
+    private fun featuredBackground(slot: Int, focused: Boolean): GradientDrawable {
+        val colors = if (slot == 1) {
+            intArrayOf(Color.parseColor("#FF3A3F6E"), Color.parseColor("#FF222B4D"))
+        } else {
+            intArrayOf(Color.parseColor("#FF1F5A55"), Color.parseColor("#FF18363F"))
+        }
+        val bg = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors)
+        bg.cornerRadius = 28 * resources.displayMetrics.density
+        if (focused) {
+            val accent = Prefs.accentColor(this)
+            bg.setStroke((4 * resources.displayMetrics.density).toInt(), accent)
+        }
+        return bg
     }
 
     private fun applyTheme() {

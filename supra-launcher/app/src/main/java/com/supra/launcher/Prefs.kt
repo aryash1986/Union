@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 /** كل الإعدادات محفوظة محلياً على التلفاز. */
 object Prefs {
     private const val FILE = "supra_prefs"
+    const val DEFAULT_FEATURED_1 = "com.google.android.youtube"
 
     val ACCENTS = intArrayOf(
         0xFF00BFA5.toInt(), // تركواز
@@ -38,6 +39,15 @@ object Prefs {
     fun showRecent(ctx: Context): Boolean = prefs(ctx).getBoolean("recent_row", true)
     fun setShowRecent(ctx: Context, v: Boolean) {
         prefs(ctx).edit().putBoolean("recent_row", v).apply()
+    }
+
+    /** المميز الأول افتراضياً يوتيوب، والثاني يختاره المستخدم (فارغ = مخفي). */
+    fun featured(ctx: Context, slot: Int): String {
+        val default = if (slot == 1) DEFAULT_FEATURED_1 else ""
+        return prefs(ctx).getString("feat$slot", default) ?: default
+    }
+    fun setFeatured(ctx: Context, slot: Int, pkg: String) {
+        prefs(ctx).edit().putString("feat$slot", pkg).apply()
     }
 
     fun favorites(ctx: Context): Set<String> =

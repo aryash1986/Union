@@ -2,6 +2,7 @@ package com.supra.launcher
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.widget.LinearLayout
@@ -31,6 +32,12 @@ class SettingsActivity : Activity() {
             Prefs.setColumns(this, if (c >= 6) 4 else c + 1)
             build()
         }
+        addRow("المميز الأول (بطاقة كبيرة)", labelOf(Prefs.featured(this, 1))) {
+            pickFeatured(1)
+        }
+        addRow("المميز الثاني (بطاقة كبيرة)", labelOf(Prefs.featured(this, 2))) {
+            pickFeatured(2)
+        }
         addRow("إظهار الساعة والتاريخ", onOff(Prefs.showClock(this))) {
             Prefs.setShowClock(this, !Prefs.showClock(this))
             build()
@@ -56,7 +63,7 @@ class SettingsActivity : Activity() {
             Prefs.reset(this)
             build()
         }
-        addRow("الإصدار", "1.1") { }
+        addRow("الإصدار", "1.2") { }
     }
 
     private fun addRow(title: String, value: String, onClick: () -> Unit) {
@@ -74,6 +81,35 @@ class SettingsActivity : Activity() {
         pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
     } catch (e: Exception) {
         pkg
+    }
+
+    private fun labelOf(pkg: String): String = if (pkg.isEmpty()) "بدون" else label(pkg)
+
+    /** قائمة بكل التطبيقات المثبتة لاختيار المميز. */
+    private fun pickFeatured(slot: Int) {
+        val pm = packageManager
+        val infos = pm.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
+        )
+        val pairs = infos
+            .map { it.activityInfo.packageName }
+            .distinct()
+            .filter { it != packageName }
+            .map { it to label(it) }
+            .sortedBy { it.second.lowercase() }
+
+        val names = arrayOf<CharSequence>("بدون") +
+            pairs.map { it.second as CharSequence }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("اختر التطبيق")
+            .setItems(names) { _, which ->
+                val pkg = if (which == 0) "" else pairs[which - 1].first
+                Prefs.setFeatured(this, slot, pkg)
+                build()
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
     private fun showHidden() {

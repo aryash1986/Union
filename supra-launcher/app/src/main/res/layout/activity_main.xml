@@ -107,11 +107,20 @@
             android:textColor="#B0BEC5"
             android:textSize="18sp" />
 
+        <!-- المميزات الكبيرة: يوتيوب وتطبيق تختاره -->
+        <LinearLayout
+            android:id="@+id/featRow"
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/recentLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="20dp"
             android:text="الأخيرة المستخدمة"
             android:textSize="18sp"
             android:textStyle="bold"
