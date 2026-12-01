@@ -2,8 +2,8 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="8dp"
-    android:background="@drawable/item_selector"
+    android:layout_margin="10dp"
+    android:background="@drawable/bg_card"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center"
@@ -12,19 +12,29 @@
 
     <ImageView
         android:id="@+id/appIcon"
-        android:layout_width="72dp"
-        android:layout_height="72dp"
+        android:layout_width="84dp"
+        android:layout_height="84dp"
         android:scaleType="fitCenter" />
 
     <TextView
         android:id="@+id/appLabel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="12dp"
         android:ellipsize="end"
         android:gravity="center"
         android:maxLines="1"
-        android:textColor="@color/text_primary"
+        android:textColor="#FFFFFFFF"
         android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/favStar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="★"
+        android:textColor="#FFD54F"
+        android:textSize="14sp"
+        android:visibility="gone" />
 
 </LinearLayout>

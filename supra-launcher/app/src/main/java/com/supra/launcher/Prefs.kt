@@ -1,0 +1,72 @@
+package com.supra.launcher
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** كل الإعدادات محفوظة محلياً على التلفاز. */
+object Prefs {
+    private const val FILE = "supra_prefs"
+
+    val ACCENTS = intArrayOf(
+        0xFF00BFA5.toInt(), // تركواز
+        0xFF2979FF.toInt(), // أزرق
+        0xFFD500F9.toInt(), // بنفسجي
+        0xFFFF9100.toInt(), // برتقالي
+        0xFFFF1744.toInt()  // أحمر
+    )
+    val ACCENT_NAMES = arrayOf("تركواز", "أزرق", "بنفسجي", "برتقالي", "أحمر")
+
+    private fun prefs(ctx: Context): SharedPreferences =
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun accent(ctx: Context): Int = prefs(ctx).getInt("accent", 0).coerceIn(0, ACCENTS.size - 1)
+    fun accentColor(ctx: Context): Int = ACCENTS[accent(ctx)]
+    fun setAccent(ctx: Context, index: Int) {
+        prefs(ctx).edit().putInt("accent", index).apply()
+    }
+
+    fun columns(ctx: Context): Int = prefs(ctx).getInt("columns", 5)
+    fun setColumns(ctx: Context, n: Int) {
+        prefs(ctx).edit().putInt("columns", n).apply()
+    }
+
+    fun showClock(ctx: Context): Boolean = prefs(ctx).getBoolean("clock", true)
+    fun setShowClock(ctx: Context, v: Boolean) {
+        prefs(ctx).edit().putBoolean("clock", v).apply()
+    }
+
+    fun showRecent(ctx: Context): Boolean = prefs(ctx).getBoolean("recent_row", true)
+    fun setShowRecent(ctx: Context, v: Boolean) {
+        prefs(ctx).edit().putBoolean("recent_row", v).apply()
+    }
+
+    fun favorites(ctx: Context): Set<String> =
+        prefs(ctx).getStringSet("fav", null)?.toSet() ?: emptySet()
+
+    fun setFavorites(ctx: Context, s: Set<String>) {
+        prefs(ctx).edit().putStringSet("fav", HashSet(s)).apply()
+    }
+
+    fun hidden(ctx: Context): Set<String> =
+        prefs(ctx).getStringSet("hidden", null)?.toSet() ?: emptySet()
+
+    fun setHidden(ctx: Context, s: Set<String>) {
+        prefs(ctx).edit().putStringSet("hidden", HashSet(s)).apply()
+    }
+
+    fun recent(ctx: Context): List<String> =
+        (prefs(ctx).getString("recent", "") ?: "").split("|").filter { it.isNotEmpty() }
+
+    fun pushRecent(ctx: Context, pkg: String) {
+        val list = (listOf(pkg) + recent(ctx).filter { it != pkg }).take(12)
+        prefs(ctx).edit().putString("recent", list.joinToString("|")).apply()
+    }
+
+    fun clearRecent(ctx: Context) {
+        prefs(ctx).edit().remove("recent").apply()
+    }
+
+    fun reset(ctx: Context) {
+        prefs(ctx).edit().clear().apply()
+    }
+}

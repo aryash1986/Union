@@ -1,114 +1,198 @@
 package com.supra.launcher
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.ResolveInfo
-import android.graphics.drawable.Drawable
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
-import android.view.LayoutInflater
+import android.os.Handler
+import android.os.Looper
 import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
 
-    private lateinit var recycler: RecyclerView
-    private lateinit var adapter: AppAdapter
+    enum class Filter { ALL, FAVORITES, RECENT }
+
+    private val apps = mutableListOf<AppItem>()
+    private var filter = Filter.ALL
+    private val handler = Handler(Looper.getMainLooper())
+    private val clockTick = object : Runnable {
+        override fun run() {
+            updateClock()
+            handler.postDelayed(this, 30_000L)
+        }
+    }
+
+    private lateinit var railTitle: TextView
+    private lateinit var railAll: TextView
+    private lateinit var railFav: TextView
+    private lateinit var railRecent: TextView
+    private lateinit var settingsBtn: TextView
+    private lateinit var clockText: TextView
+    private lateinit var dateText: TextView
+    private lateinit var recentLabel: TextView
+    private lateinit var recentRow: RecyclerView
+    private lateinit var grid: RecyclerView
+
+    private val gridAdapter = AppAdapter(R.layout.item_app, ::launch, ::showOptions)
+    private val recentAdapter = AppAdapter(R.layout.item_app_compact, ::launch, ::showOptions)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        recycler = findViewById(R.id.appsGrid)
-        recycler.layoutManager = GridLayoutManager(this, COLUMNS)
-        adapter = AppAdapter { launch(it) }
-        recycler.adapter = adapter
+        railTitle = findViewById(R.id.railTitle)
+        railAll = findViewById(R.id.railAll)
+        railFav = findViewById(R.id.railFav)
+        railRecent = findViewById(R.id.railRecent)
+        settingsBtn = findViewById(R.id.settingsBtn)
+        clockText = findViewById(R.id.clock)
+        dateText = findViewById(R.id.date)
+        recentLabel = findViewById(R.id.recentLabel)
+        recentRow = findViewById(R.id.recentRow)
+        grid = findViewById(R.id.appsGrid)
+
+        recentRow.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        recentRow.adapter = recentAdapter
+        grid.adapter = gridAdapter
+
+        railAll.setOnClickListener { setFilter(Filter.ALL) }
+        railFav.setOnClickListener { setFilter(Filter.FAVORITES) }
+        railRecent.setOnClickListener { setFilter(Filter.RECENT) }
+        settingsBtn.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
     }
 
     override fun onResume() {
         super.onResume()
         loadApps()
+        applyTheme()
+        handler.post(clockTick)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(clockTick)
+        super.onPause()
+    }
+
+    private fun setFilter(f: Filter) {
+        filter = f
+        refresh()
+        applyTheme()
     }
 
     private fun loadApps() {
         val pm = packageManager
-        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-
-        val apps: List<AppItem> = pm.queryIntentActivities(launcherIntent, 0)
-            .filter { it.activityInfo.packageName != packageName } // لا نعرض هذا التطبيق نفسه
-            .map { it.toAppItem(pm) }
-            .sortedBy { it.label.lowercase() }
-
-        adapter.submit(apps)
-
-        // تحديد أول عنصر تلقائياً حتى يعمل الريموت من البداية
-        recycler.post {
-            recycler.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
+        val hidden = Prefs.hidden(this)
+        val infos: List<ResolveInfo> =
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        apps.clear()
+        for (ri in infos) {
+            val pkg = ri.activityInfo.packageName
+            if (pkg == packageName || pkg in hidden || apps.any { it.pkg == pkg }) continue
+            val intent = Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setClassName(pkg, ri.activityInfo.name)
+            apps.add(AppItem(pkg, ri.loadLabel(pm).toString(), ri.loadIcon(pm), intent))
         }
+        apps.sortBy { it.label.lowercase() }
+        refresh()
     }
 
-    private fun ResolveInfo.toAppItem(pm: android.content.pm.PackageManager): AppItem {
-        val launchIntent = Intent(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-            .setClassName(activityInfo.packageName, activityInfo.name)
-        return AppItem(
-            label = loadLabel(pm).toString(),
-            icon = loadIcon(pm),
-            intent = launchIntent
-        )
+    private fun refresh() {
+        val favs = Prefs.favorites(this)
+        val byPkg = apps.associateBy { it.pkg }
+        val recentItems = Prefs.recent(this).mapNotNull { byPkg[it] }
+
+        val visible = when (filter) {
+            Filter.ALL -> apps
+            Filter.FAVORITES -> apps.filter { it.pkg in favs }
+            Filter.RECENT -> recentItems
+        }
+        grid.layoutManager = GridLayoutManager(this, Prefs.columns(this))
+        gridAdapter.submit(visible)
+        recentAdapter.submit(recentItems.take(10))
+
+        val showRecent = Prefs.showRecent(this) && recentItems.isNotEmpty() && filter == Filter.ALL
+        val recentVis = if (showRecent) View.VISIBLE else View.GONE
+        recentLabel.visibility = recentVis
+        recentRow.visibility = recentVis
+
+        val clockVis = if (Prefs.showClock(this)) View.VISIBLE else View.GONE
+        clockText.visibility = clockVis
+        dateText.visibility = clockVis
+
+        grid.post { grid.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus() }
+    }
+
+    private fun applyTheme() {
+        val accent = Prefs.accentColor(this)
+        railTitle.setTextColor(accent)
+        recentLabel.setTextColor(accent)
+        styleRail(railAll, filter == Filter.ALL, accent)
+        styleRail(railFav, filter == Filter.FAVORITES, accent)
+        styleRail(railRecent, filter == Filter.RECENT, accent)
+        gridAdapter.notifyDataSetChanged()
+        recentAdapter.notifyDataSetChanged()
+    }
+
+    private fun styleRail(tv: TextView, selected: Boolean, accent: Int) {
+        tv.setTextColor(if (selected) accent else Color.argb(170, 255, 255, 255))
+        tv.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+    }
+
+    private fun updateClock() {
+        val now = Date()
+        clockText.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
+        dateText.text = SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)
     }
 
     private fun launch(item: AppItem) {
+        Prefs.pushRecent(this, item.pkg)
         try {
-            item.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(item.intent)
+            startActivity(item.intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
             Toast.makeText(this, "تعذّر فتح التطبيق", Toast.LENGTH_SHORT).show()
         }
     }
 
-    companion object {
-        private const val COLUMNS = 6
-    }
-}
-
-data class AppItem(
-    val label: String,
-    val icon: Drawable,
-    val intent: Intent
-)
-
-class AppAdapter(private val onClick: (AppItem) -> Unit) :
-    RecyclerView.Adapter<AppAdapter.ViewHolder>() {
-
-    private val items = mutableListOf<AppItem>()
-
-    fun submit(newItems: List<AppItem>) {
-        items.clear()
-        items.addAll(newItems)
-        notifyDataSetChanged()
+    private fun showOptions(item: AppItem) {
+        val isFav = item.pkg in Prefs.favorites(this)
+        val options = arrayOf<CharSequence>(
+            if (isFav) "إزالة من المفضلة" else "إضافة إلى المفضلة",
+            "إخفاء التطبيق"
+        )
+        AlertDialog.Builder(this)
+            .setTitle(item.label)
+            .setItems(options) { _, which ->
+                if (which == 0) toggleFavorite(item.pkg) else hideApp(item.pkg)
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
     }
 
-    class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val icon: ImageView = view.findViewById(R.id.appIcon)
-        val label: TextView = view.findViewById(R.id.appLabel)
+    private fun toggleFavorite(pkg: String) {
+        val s = Prefs.favorites(this).toMutableSet()
+        if (!s.add(pkg)) s.remove(pkg)
+        Prefs.setFavorites(this, s)
+        refresh()
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
-        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_app, parent, false)
-        return ViewHolder(view)
+    private fun hideApp(pkg: String) {
+        val h = Prefs.hidden(this).toMutableSet()
+        h.add(pkg)
+        Prefs.setHidden(this, h)
+        loadApps()
     }
-
-    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        val item = items[position]
-        holder.icon.setImageDrawable(item.icon)
-        holder.label.text = item.label
-        holder.itemView.setOnClickListener { onClick(item) }
-    }
-
-    override fun getItemCount(): Int = items.size
 }

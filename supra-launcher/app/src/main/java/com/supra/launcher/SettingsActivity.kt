@@ -1,0 +1,101 @@
+package com.supra.launcher
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+
+class SettingsActivity : Activity() {
+
+    private lateinit var list: LinearLayout
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_settings)
+        list = findViewById(R.id.settingsList)
+        build()
+    }
+
+    private fun build() {
+        list.removeAllViews()
+
+        addRow("اللون المميز", Prefs.ACCENT_NAMES[Prefs.accent(this)]) {
+            Prefs.setAccent(this, (Prefs.accent(this) + 1) % Prefs.ACCENTS.size)
+            build()
+        }
+        addRow("عدد الأعمدة", Prefs.columns(this).toString()) {
+            val c = Prefs.columns(this)
+            Prefs.setColumns(this, if (c >= 6) 4 else c + 1)
+            build()
+        }
+        addRow("إظهار الساعة والتاريخ", onOff(Prefs.showClock(this))) {
+            Prefs.setShowClock(this, !Prefs.showClock(this))
+            build()
+        }
+        addRow("إظهار الأخيرة المستخدمة", onOff(Prefs.showRecent(this))) {
+            Prefs.setShowRecent(this, !Prefs.showRecent(this))
+            build()
+        }
+        addRow("التطبيقات المخفية", Prefs.hidden(this).size.toString()) {
+            showHidden()
+        }
+        addRow("مسح المفضلة", "") {
+            Prefs.setFavorites(this, emptySet())
+            Toast.makeText(this, "تم مسح المفضلة", Toast.LENGTH_SHORT).show()
+            build()
+        }
+        addRow("مسح السجل", "") {
+            Prefs.clearRecent(this)
+            Toast.makeText(this, "تم مسح السجل", Toast.LENGTH_SHORT).show()
+            build()
+        }
+        addRow("إعادة الضبط الكاملة", "") {
+            Prefs.reset(this)
+            build()
+        }
+        addRow("الإصدار", "1.1") { }
+    }
+
+    private fun addRow(title: String, value: String, onClick: () -> Unit) {
+        val row = LayoutInflater.from(this).inflate(R.layout.item_setting, list, false)
+        row.findViewById<TextView>(R.id.settingTitle).text = title
+        row.findViewById<TextView>(R.id.settingValue).text = value
+        row.setOnClickListener { onClick() }
+        list.addView(row)
+    }
+
+    private fun onOff(on: Boolean): String = if (on) "مفعّل" else "معطّل"
+
+    private fun label(pkg: String): String = try {
+        val pm = packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: Exception) {
+        pkg
+    }
+
+    private fun showHidden() {
+        val hidden = Prefs.hidden(this).toList()
+        if (hidden.isEmpty()) {
+            Toast.makeText(this, "لا توجد تطبيقات مخفية", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val labels: Array<CharSequence> = hidden.map { label(it) as CharSequence }.toTypedArray()
+        val checked = BooleanArray(hidden.size)
+        AlertDialog.Builder(this)
+            .setTitle("اختر التطبيقات لاستعادتها")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                checked[which] = isChecked
+            }
+            .setPositiveButton("استعادة") { _, _ ->
+                val h = Prefs.hidden(this).toMutableSet()
+                hidden.forEachIndexed { i, pkg -> if (checked[i]) h.remove(pkg) }
+                Prefs.setHidden(this, h)
+                build()
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+}
