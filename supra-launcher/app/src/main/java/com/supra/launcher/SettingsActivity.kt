@@ -2,8 +2,11 @@ package com.supra.launcher
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -12,6 +15,7 @@ import android.widget.Toast
 class SettingsActivity : Activity() {
 
     private lateinit var list: LinearLayout
+    private var buildTaps = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,7 +67,13 @@ class SettingsActivity : Activity() {
             Prefs.reset(this)
             build()
         }
-        addRow("الإصدار", "1.2") { }
+
+        // ---- قسم النظام ----
+        addRow("إعدادات النظام", "فتح") { openSystemSettings() }
+        addRow("اسم الجهاز", Build.MODEL) { }
+        addRow("إصدار أندرويد", Build.VERSION.RELEASE) { }
+        addRow("رقم البناء", Build.DISPLAY) { onBuildTapped() }
+        addRow("الإصدار", "1.3") { }
     }
 
     private fun addRow(title: String, value: String, onClick: () -> Unit) {
@@ -72,6 +82,36 @@ class SettingsActivity : Activity() {
         row.findViewById<TextView>(R.id.settingValue).text = value
         row.setOnClickListener { onClick() }
         list.addView(row)
+    }
+
+    /** الضغط على رقم البناء سبع مرات يفتح خيارات المطور، إن كانت مفعّلة على الجهاز. */
+    private fun onBuildTapped() {
+        buildTaps++
+        if (buildTaps < 7) {
+            val left = 7 - buildTaps
+            if (buildTaps >= 3) {
+                Toast.makeText(this, "بقي $left ضغطات لتفتح خيارات المطور", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+        buildTaps = 0
+        try {
+            startActivity(Intent("android.settings.APPLICATION_DEVELOPMENT_SETTINGS"))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(
+                this,
+                "خيارات المطور غير مفعّلة على هذا الجهاز، وتفعيلها يتطلب ADB أو الجذر",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun openSystemSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "تعذّر فتح إعدادات النظام", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun onOff(on: Boolean): String = if (on) "مفعّل" else "معطّل"
